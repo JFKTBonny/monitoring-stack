@@ -1,0 +1,21 @@
+# Tells Prometheus to scrape your own application.
+# Requirements: your app's Service has label app=my-app and a port
+# named "http-metrics" that serves /metrics.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: my-app
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: monitoring-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - default            # namespace where your app runs
+  selector:
+    matchLabels:
+      app: my-app
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 30s

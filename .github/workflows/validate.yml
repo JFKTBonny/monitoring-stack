@@ -1,0 +1,59 @@
+name: Validate monitoring config
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  prometheus-docker:
+    name: Prometheus config (Docker setup)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check prometheus.yml
+        run: |
+          docker run --rm -v "$PWD/prometheus:/cfg" --entrypoint promtool \
+            prom/prometheus:latest check config /cfg/prometheus.yml
+
+      - name: Check alerts.yml
+        run: |
+          docker run --rm -v "$PWD/prometheus:/cfg" --entrypoint promtool \
+            prom/prometheus:latest check rules /cfg/alerts.yml
+
+      - name: Check docker-compose.yml
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+  helm:
+    name: Helm values and custom rules (Kubernetes setup)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - name: Add chart repo
+        run: |
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo update
+
+      - name: Render chart with our values
+        run: |
+          helm template monitoring prometheus-community/kube-prometheus-stack \
+            -n monitoring -f helm/values.yaml > /tmp/manifests.yaml
+          echo "Rendered $(grep -c '^kind:' /tmp/manifests.yaml) resources"
+
+      - name: Validate PrometheusRule expressions with promtool
+        run: |
+          mkdir -p /tmp/rules
+          for f in helm/rules/*.yaml; do
+            yq '.spec' "$f" > "/tmp/rules/$(basename "$f")"
+          done
+          docker run --rm -v /tmp/rules:/rules --entrypoint promtool \
+            prom/prometheus:latest check rules /rules/*.yaml
+
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh

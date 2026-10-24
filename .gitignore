@@ -1,0 +1,15 @@
+# Real secrets stay local
+.env
+helm/values-secret.yaml
+
+# Logs and local data
+*.log
+data/
+
+# Rendered Helm output
+rendered/
+
+# OS / editor files
+.DS_Store
+.vscode/
+.idea/
