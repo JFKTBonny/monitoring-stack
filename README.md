@@ -130,6 +130,7 @@ Every push and pull request runs `.github/workflows/validate.yml`:
 - `helm template` with `helm/values.yaml`
 - `promtool check rules` on the Helm PrometheusRules
 - `shellcheck` on scripts
+- `production/scripts/validate.sh`: production config, alert tests and Helm render
 
 ## Push to GitHub
 
