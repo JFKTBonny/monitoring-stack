@@ -1,0 +1,5 @@
+# HTTPS certificates and the HTTP -> HTTPS redirect are automatic.
+{$GRAFANA_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy grafana:3000
+}

@@ -1,0 +1,6 @@
+# Real settings and secrets never enter git
+docker/.env
+docker/secrets/*
+!docker/secrets/README.md
+backups/
+rendered/

@@ -1,0 +1,66 @@
+# Run by scripts/validate.sh. Checks that alerts fire when, and only when, they should.
+rule_files:
+  - ../rules/node.yml
+  - ../rules/monitoring.yml
+evaluation_interval: 1m
+
+tests:
+  - name: target down fires after 2 minutes, not before
+    interval: 1m
+    input_series:
+      - {series: 'up{job="node", instance="n:9100"}', values: '1 0 0 0 0 0'}
+    alert_rule_test:
+      - {alertname: InstanceDown, eval_time: 2m, exp_alerts: []}
+      - alertname: InstanceDown
+        eval_time: 4m
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node, instance: "n:9100"}
+            exp_annotations: {summary: "node target n:9100 is down"}
+
+  - name: disk at 10% is a warning only, read-only disk is ignored
+    interval: 1m
+    input_series:
+      - {series: 'node_filesystem_avail_bytes{instance="n", mountpoint="/", fstype="ext4"}', values: '10x60'}
+      - {series: 'node_filesystem_size_bytes{instance="n", mountpoint="/", fstype="ext4"}', values: '100x60'}
+      - {series: 'node_filesystem_readonly{instance="n", mountpoint="/", fstype="ext4"}', values: '0x60'}
+      - {series: 'node_filesystem_avail_bytes{instance="n", mountpoint="/iso", fstype="ext4"}', values: '0x60'}
+      - {series: 'node_filesystem_size_bytes{instance="n", mountpoint="/iso", fstype="ext4"}', values: '100x60'}
+      - {series: 'node_filesystem_readonly{instance="n", mountpoint="/iso", fstype="ext4"}', values: '1x60'}
+    alert_rule_test:
+      - alertname: DiskSpaceLow
+        eval_time: 30m
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: n, mountpoint: /, fstype: ext4}
+            exp_annotations: {summary: "/ has 10.0% free"}
+
+  - name: a filling disk is predicted while 30% is still free
+    interval: 5m
+    input_series:
+      # loses 1 per 5 min: 288 per day
+      - {series: 'node_filesystem_avail_bytes{instance="n", mountpoint="/", fstype="ext4"}', values: '400-1x160'}
+      - {series: 'node_filesystem_size_bytes{instance="n", mountpoint="/", fstype="ext4"}', values: '1000x160'}
+      - {series: 'node_filesystem_readonly{instance="n", mountpoint="/", fstype="ext4"}', values: '0x160'}
+    alert_rule_test:
+      - {alertname: DiskWillFillIn24h, eval_time: 5h, exp_alerts: []}
+      - alertname: DiskWillFillIn24h
+        eval_time: 12h
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: n, mountpoint: /, fstype: ext4}
+            exp_annotations: {summary: "/ will be full within 24h at the current rate"}
+
+  - name: a short CPU spike stays quiet
+    interval: 1m
+    input_series:
+      - {series: 'node_cpu_seconds_total{instance="n", cpu="0", mode="idle"}', values: '0+60x10 600x5 660+60x30'}
+    alert_rule_test:
+      - {alertname: HighCPU, eval_time: 20m, exp_alerts: []}
+
+  - name: the heartbeat always fires
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - alertname: Watchdog
+        eval_time: 1m
+        exp_alerts:
+          - exp_labels: {severity: none}
+            exp_annotations: {summary: "Heartbeat: alerting works"}
