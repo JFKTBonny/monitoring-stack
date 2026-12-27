@@ -32,7 +32,9 @@ values_args() {
 }
 
 version_args() {
-  [ -n "$CHART_VERSION" ] && echo "--version $CHART_VERSION" || true
+  if [ -n "$CHART_VERSION" ]; then
+    echo "--version $CHART_VERSION"
+  fi
 }
 
 case "${1:-}" in
@@ -72,11 +74,12 @@ case "${1:-}" in
 
   check-rules)
     TMP="$(mktemp -d)"
+    chmod 755 "$TMP"   # the container runs as another user
     for f in "$ROOT"/helm/rules/*.yaml; do
       yq '.spec' "$f" > "$TMP/$(basename "$f")"
     done
-    docker run --rm -v "$TMP:/rules" --entrypoint promtool prom/prometheus:latest \
-      check rules /rules/*.yaml
+    docker run --rm -v "$TMP:/rules" --entrypoint sh prom/prometheus:latest \
+      -c 'promtool check rules /rules/*.yaml'
     rm -rf "$TMP"
     ;;
 

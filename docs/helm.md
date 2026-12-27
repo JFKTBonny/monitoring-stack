@@ -152,8 +152,8 @@ mkdir -p /tmp/rules
 for f in helm/rules/*.yaml; do
   yq '.spec' "$f" > "/tmp/rules/$(basename "$f")"
 done
-docker run --rm -v /tmp/rules:/rules --entrypoint promtool \
-  prom/prometheus:latest check rules /rules/*.yaml
+docker run --rm -v /tmp/rules:/rules --entrypoint sh \
+  prom/prometheus:latest -c 'promtool check rules /rules/*.yaml'
 ```
 
 ### 11. Uninstall
